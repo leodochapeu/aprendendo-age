@@ -10,9 +10,11 @@ type Props = {
   description?: ReactNode;
   children?: ReactNode;
   className?: string;
+  /** Painel mais largo, para um conteúdo que cabe sem rolagem. */
+  wide?: boolean;
 };
 
-export function ModalApp({ open, onClose, title, description, children, className }: Props) {
+export function ModalApp({ open, onClose, title, description, children, className, wide }: Props) {
   const titleId = useId();
   const descriptionId = useId();
 
@@ -55,7 +57,8 @@ export function ModalApp({ open, onClose, title, description, children, classNam
           aria-labelledby={titleId}
           aria-describedby={describedBy}
           className={cn(
-            "relative flex max-h-[min(90vh,48rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-aom-border bg-zinc-950 shadow-xl shadow-black/40",
+            "relative flex w-full flex-col overflow-hidden rounded-2xl border border-aom-border bg-zinc-950 shadow-xl shadow-black/40",
+            wide ? "max-h-[min(94vh,60rem)] max-w-5xl" : "max-h-[min(90vh,48rem)] max-w-3xl",
             className,
           )}
         >
@@ -78,7 +81,7 @@ export function ModalApp({ open, onClose, title, description, children, classNam
           </div>
 
           {hasDescription || children ? (
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
+            <div className={cn("min-h-0 flex-1 space-y-4 px-5 py-5", wide ? "overflow-hidden sm:px-8 sm:py-6" : "overflow-x-hidden overflow-y-auto")}>
               {hasDescription ? (
                 <div id={descriptionId} className="text-sm text-zinc-300">
                   {description}

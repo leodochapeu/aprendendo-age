@@ -496,7 +496,8 @@ function MatchModal({
   const md = seriesLabel(fixture?.seriesLength ?? seriesLength);
 
   return (
-    <ModalApp open onClose={onClose} title={`${roundName}${md ? ` · ${md}` : ""}`} description={whenLabel}>
+    <ModalApp open wide onClose={onClose} title={`${roundName}${md ? ` · ${md}` : ""}`} description={whenLabel}>
+      <div className="overflow-hidden rounded-2xl">
       <EpicMatchCard
         locale={locale}
         campLogoUrl={camp.logoUrl}
@@ -523,6 +524,7 @@ function MatchModal({
         watchLabel={t("pages.championship.watch")}
         onReveal={fixture && !revealed && (fixture.scoreA > 0 || fixture.scoreB > 0 || fixture.games.length > 0) ? () => onReveal(fixture.id) : undefined}
       />
+      </div>
     </ModalApp>
   );
 }
