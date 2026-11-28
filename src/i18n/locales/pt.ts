@@ -270,6 +270,8 @@ export const ptMessages: TranslationTree = {
         jump: "Ir para a fase",
         revealColumn: "Revelar {{name}}",
         hideColumn: "Ocultar {{name}}",
+        revealScore: "Revelar placar",
+        hideScore: "Ocultar placar",
         final: "Final",
         third: "3º lugar",
         phase: {

@@ -63,7 +63,6 @@ export function SummerBracketView({
   camp,
   revealedAll,
   revealedIds,
-  onReveal,
 }: {
   camp: ChampionshipDetail;
   revealedAll: boolean;
@@ -78,6 +77,7 @@ export function SummerBracketView({
   const boardRef = useRef<HTMLDivElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [openRounds, setOpenRounds] = useState<Set<number>>(() => new Set());
+  const [openScores, setOpenScores] = useState<Set<string>>(() => new Set());
   const [ratings, setRatings] = useState<Map<string, number>>(new Map());
   const profileKey = camp.players.map((player) => player.profileId).join("|");
 
@@ -145,6 +145,15 @@ export function SummerBracketView({
     });
   }
 
+  function toggleScore(matchId: string) {
+    setOpenScores((current) => {
+      const next = new Set(current);
+      if (next.has(matchId)) next.delete(matchId);
+      else next.add(matchId);
+      return next;
+    });
+  }
+
   function positionSeat(match: SummerMatch, side: "a" | "b"): Seat {
     const slot = match[side];
     if (slot.kind === "seed") {
@@ -204,8 +213,8 @@ export function SummerBracketView({
   const height = PAD * 2 + HEADER_H + (maxRow - MIN_ROW) * ROW_UNIT + CARD_H;
   const md = seriesLabel(seriesLength);
   const openMatch = openId ? byId.get(openId) ?? null : null;
-  const openVisible = openMatch && matchRevealed(openMatch) ? openMatch : null;
-  const openFixture = openVisible ? fixtureOf(openVisible) : null;
+  const openFixture = openMatch ? fixtureOf(openMatch) : null;
+  const openNames = Boolean(openMatch && matchRevealed(openMatch));
 
   function jump(phase: SummerPhaseId) {
     const board = boardRef.current;
@@ -350,8 +359,7 @@ export function SummerBracketView({
             const seatB = seatOf(match, "b", revealed);
             const label = match.badge === "third" ? t("pages.championship.summer.third") : match.badge === "final" ? t("pages.championship.summer.final") : roundTitle(match.round);
             const cardClass = cn(
-              "h-full w-full overflow-hidden rounded-lg border bg-zinc-950/92 text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)]",
-              revealed && "transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70",
+              "h-full w-full cursor-pointer overflow-hidden rounded-lg border bg-zinc-950/92 text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70",
             );
             return (
               <div key={match.id} className="absolute" style={{ left: origin.x, top: origin.y, width: CARD_W, height: CARD_H }}>
@@ -363,17 +371,10 @@ export function SummerBracketView({
                     {match.badge === "final" ? t("pages.championship.summer.final") : t("pages.championship.summer.third")}
                   </span>
                 ) : null}
-                {revealed ? (
-                  <button type="button" onClick={() => setOpenId(match.id)} aria-label={label} className={cardClass} style={{ borderColor: `${phase.accent}99` }}>
-                    <SeatLine seat={seatA} />
-                    <SeatLine seat={seatB} />
-                  </button>
-                ) : (
-                  <div className={cardClass} style={{ borderColor: `${phase.accent}99` }}>
-                    <SeatLine seat={seatA} />
-                    <SeatLine seat={seatB} />
-                  </div>
-                )}
+                <button type="button" onClick={() => setOpenId(match.id)} aria-label={label} className={cardClass} style={{ borderColor: `${phase.accent}99` }}>
+                  <SeatLine seat={seatA} />
+                  <SeatLine seat={seatB} />
+                </button>
               </div>
             );
           })}
@@ -381,16 +382,17 @@ export function SummerBracketView({
       </div>
       <MatchModal
         camp={camp}
-        match={openVisible}
+        match={openMatch}
         fixture={openFixture}
-        seatA={openVisible ? seatOf(openVisible, "a", true) : null}
-        seatB={openVisible ? seatOf(openVisible, "b", true) : null}
-        revealedAll={revealedAll}
-        revealedIds={revealedIds}
+        seatA={openMatch ? seatOf(openMatch, "a", openNames) : null}
+        seatB={openMatch ? seatOf(openMatch, "b", openNames) : null}
+        scoreShown={openMatch ? openScores.has(openMatch.id) : false}
         locale={locale}
         seriesLength={seriesLength}
         onClose={() => setOpenId(null)}
-        onReveal={onReveal}
+        onToggleScore={() => {
+          if (openMatch) toggleScore(openMatch.id);
+        }}
       />
     </section>
   );
@@ -440,24 +442,22 @@ function MatchModal({
   fixture,
   seatA,
   seatB,
-  revealedAll,
-  revealedIds,
+  scoreShown,
   locale,
   seriesLength,
   onClose,
-  onReveal,
+  onToggleScore,
 }: {
   camp: ChampionshipDetail;
   match: SummerMatch | null;
   fixture: ChampionshipFixture | null;
   seatA: Seat | null;
   seatB: Seat | null;
-  revealedAll: boolean;
-  revealedIds: string[];
+  scoreShown: boolean;
   locale: Locale;
   seriesLength: number;
   onClose: () => void;
-  onReveal: (fixtureId: string) => void;
+  onToggleScore: () => void;
 }) {
   const { t } = useTranslation();
   if (!match || !seatA || !seatB) {
@@ -465,28 +465,45 @@ function MatchModal({
   }
   const round = SUMMER_ROUNDS[match.round];
   const roundName = match.badge === "third" ? t("pages.championship.summer.third") : match.badge === "final" ? t("pages.championship.summer.final") : round ? t(`pages.championship.summer.rounds.${round.key}`) : "";
-  const revealed = Boolean(fixture && (revealedAll || revealedIds.includes(fixture.id) || fixture.status === "finished"));
   const when = fixture?.scheduledAt ? new Date(fixture.scheduledAt) : null;
   const whenLabel =
     when && !Number.isNaN(when.getTime())
       ? when.toLocaleString(locale === "en" ? "en-US" : "pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
       : t("pages.championship.summer.unscheduled");
   const md = seriesLabel(fixture?.seriesLength ?? seriesLength);
+  const scoreLabel = t(scoreShown ? "pages.championship.summer.hideScore" : "pages.championship.summer.revealScore");
 
   return (
     <ModalApp open onClose={onClose} title={`${roundName}${md ? ` · ${md}` : ""}`} description={whenLabel}>
+      <div className="mb-3 flex justify-end">
+        <button
+          type="button"
+          aria-pressed={scoreShown}
+          aria-label={scoreLabel}
+          title={scoreLabel}
+          onClick={onToggleScore}
+          className={cn(
+            "inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition",
+            scoreShown
+              ? "border-amber-400/50 bg-amber-400/15 text-amber-100"
+              : "border-white/10 text-zinc-400 hover:border-amber-400/40 hover:text-amber-100",
+          )}
+        >
+          <ColumnEye off={!scoreShown} />
+        </button>
+      </div>
       <EpicMatchCard
         locale={locale}
         campLogoUrl={camp.logoUrl}
         playerA={{ name: seatA.name, logoUrl: seatA.logoUrl }}
         playerB={{ name: seatB.name, logoUrl: seatB.logoUrl }}
-        scoreA={revealed && fixture ? fixture.scoreA : null}
-        scoreB={revealed && fixture ? fixture.scoreB : null}
+        scoreA={scoreShown && fixture ? fixture.scoreA : null}
+        scoreB={scoreShown && fixture ? fixture.scoreB : null}
         mapName={fixture?.games[0]?.mapName ?? ""}
         godA={fixture?.games[0]?.godA ?? ""}
         godB={fixture?.games[0]?.godB ?? ""}
         winner={
-          revealed && fixture && fixture.scoreA !== fixture.scoreB
+          scoreShown && fixture && fixture.scoreA !== fixture.scoreB
             ? fixture.scoreA > fixture.scoreB
               ? "A"
               : "B"
@@ -494,12 +511,11 @@ function MatchModal({
         }
         whenLabel={whenLabel}
         roundLabel={roundName}
-        links={revealed && fixture ? fixture.links : []}
-        revealed={revealed}
+        links={scoreShown && fixture ? fixture.links : []}
+        revealed={scoreShown}
         revealLabel={t("pages.championship.revealThis")}
         victoryLabel={(name) => t("pages.championship.victory", { name })}
         watchLabel={t("pages.championship.watch")}
-        onReveal={fixture && !revealed && (fixture.scoreA > 0 || fixture.scoreB > 0 || fixture.games.length > 0) ? () => onReveal(fixture.id) : undefined}
       />
     </ModalApp>
   );
