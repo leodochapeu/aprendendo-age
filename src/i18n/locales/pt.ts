@@ -262,14 +262,14 @@ export const ptMessages: TranslationTree = {
       summer: {
         potsLead: "Potes do sorteio, separados nas cores da chave: verde, amarelo e vermelho.",
         bracketTitle: "Chaveamento",
-        bracketLead: "Fases verde, amarela e vermelha. Clique no confronto para abrir a partida. A casa vazia recebe o vencedor do jogo anterior.",
+        bracketLead: "Fases verde, amarela e vermelha. Os jogadores ficam sempre à vista. O olho de cada coluna revela só o vencedor. Clique no confronto para abrir a partida.",
         winner: "Vencedor",
         loser: "Perdedor",
         draw: "Sorteio",
         unscheduled: "Horário ainda não definido",
         jump: "Ir para a fase",
-        revealColumn: "Revelar {{name}}",
-        hideColumn: "Ocultar {{name}}",
+        revealColumn: "Revelar resultados de {{name}}",
+        hideColumn: "Ocultar resultados de {{name}}",
         final: "Final",
         third: "3º lugar",
         phase: {

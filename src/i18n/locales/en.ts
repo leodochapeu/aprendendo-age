@@ -262,14 +262,14 @@ export const enMessages: TranslationTree = {
       summer: {
         potsLead: "Draw pots, split in the bracket colors: green, yellow, and red.",
         bracketTitle: "Bracket",
-        bracketLead: "Green, yellow, and red phases. Click a match to open it. An empty seat takes the winner of the previous game.",
+        bracketLead: "Green, yellow, and red phases. Players stay visible. The eye on each column reveals only the winner. Click a match to open it.",
         winner: "Winner",
         loser: "Loser",
         draw: "Draw",
         unscheduled: "Time not set yet",
         jump: "Jump to phase",
-        revealColumn: "Reveal {{name}}",
-        hideColumn: "Hide {{name}}",
+        revealColumn: "Reveal {{name}} results",
+        hideColumn: "Hide {{name}} results",
         final: "Final",
         third: "3rd place",
         phase: {
