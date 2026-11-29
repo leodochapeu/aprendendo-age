@@ -387,10 +387,10 @@ export function SummerBracketView({
             const mark = matchCardMark(fixtureOf(match), seriesLength);
             const markLabel = mark === "done" ? t("pages.championship.summer.seriesDone") : mark === "live" ? t("pages.championship.summer.marked") : "";
             const cardClass = cn(
-              "relative h-full w-full overflow-hidden rounded-lg border bg-zinc-950/92 text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70",
+              "relative flex h-full w-full cursor-pointer flex-col overflow-visible rounded-lg border bg-zinc-950/92 text-left shadow-[0_10px_24px_rgba(0,0,0,0.45)] transition hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70",
             );
             return (
-              <div key={match.id} className="absolute" style={{ left: origin.x, top: origin.y, width: CARD_W, height: CARD_H }}>
+              <div key={match.id} className="absolute z-10 hover:z-30" style={{ left: origin.x, top: origin.y, width: CARD_W, height: CARD_H }}>
                 {match.badge ? (
                   <span
                     className="absolute -top-4 left-0 rounded px-1.5 py-0.5 text-[8px] font-bold tracking-wider uppercase"
@@ -406,8 +406,10 @@ export function SummerBracketView({
                   className={cardClass}
                   style={{ borderColor: `${phase.accent}99` }}
                 >
-                  <SeatLine seat={seatA} reserve={mark != null} />
-                  <SeatLine seat={seatB} reserve={mark != null} />
+                  <span className="overflow-hidden rounded-[inherit]">
+                    <SeatLine seat={seatA} reserve={mark != null} />
+                    <SeatLine seat={seatB} reserve={mark != null} />
+                  </span>
                   {mark ? <MatchStatusMark kind={mark} label={markLabel} /> : null}
                 </button>
               </div>
@@ -471,14 +473,21 @@ function CheckGlyph() {
 function MatchStatusMark({ kind, label }: { kind: "live" | "done"; label: string }) {
   const live = kind === "live";
   return (
-    <span
-      title={label}
-      className={cn(
-        "pointer-events-none absolute top-1/2 right-1 z-10 flex h-[18px] w-[18px] -translate-y-1/2 items-center justify-center rounded-full text-white ring-2 ring-zinc-950",
-        live ? "bg-red-600" : "bg-emerald-500",
-      )}
-    >
-      {live ? <LiveGlyph /> : <CheckGlyph />}
+    <span className="group/mark absolute top-1/2 right-1 z-20 -translate-y-1/2">
+      <span
+        className={cn(
+          "flex h-[18px] w-[18px] items-center justify-center rounded-full text-white ring-2 ring-zinc-950",
+          live ? "bg-red-600" : "bg-emerald-500",
+        )}
+      >
+        {live ? <LiveGlyph /> : <CheckGlyph />}
+      </span>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full right-0 z-30 mb-2 origin-bottom-right translate-y-1 scale-95 whitespace-nowrap rounded-lg border border-zinc-700/80 bg-zinc-950/95 px-2.5 py-1.5 text-xs font-normal text-zinc-200 opacity-0 shadow-xl shadow-black/40 transition duration-200 ease-out group-hover/mark:translate-y-0 group-hover/mark:scale-100 group-hover/mark:opacity-100"
+      >
+        {label}
+      </span>
     </span>
   );
 }
