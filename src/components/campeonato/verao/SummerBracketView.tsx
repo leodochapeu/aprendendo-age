@@ -553,9 +553,43 @@ function MatchModal({
       })
     : t("pages.championship.summer.unscheduled");
   const md = seriesLabel(fixture?.seriesLength ?? seriesLength);
+  const scheduled = Boolean(fixture?.scheduledAt);
+  const revealText = revealed ? t("pages.championship.summer.hideResults") : t("pages.championship.summer.revealResults");
 
   return (
-    <ModalApp open wide onClose={onClose} title={`${roundName}${md ? ` · ${md}` : ""}`} description={whenLabel}>
+    <ModalApp
+      open
+      wide
+      onClose={onClose}
+      title={`${roundName}${md ? ` · ${md}` : ""}`}
+      description={
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span
+            className={cn(
+              "inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold tracking-wide",
+              scheduled
+                ? "border-sky-300/80 bg-sky-600 text-white"
+                : "border-red-300/80 bg-red-600 text-white",
+            )}
+          >
+            {whenLabel}
+          </span>
+          {canPeek ? (
+            <button
+              type="button"
+              aria-pressed={revealed}
+              onClick={() => setPeek(!revealed)}
+              className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-black/40 py-1 pr-3 pl-1 text-sm font-medium text-amber-100 transition hover:bg-amber-950/60"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-400/50 bg-black/50">
+                <ColumnEye off={!revealed} />
+              </span>
+              {revealText}
+            </button>
+          ) : null}
+        </div>
+      }
+    >
       <div className="overflow-hidden rounded-2xl">
       <EpicMatchCard
         locale={locale}
@@ -578,14 +612,10 @@ function MatchModal({
         roundLabel={roundName}
         links={fixture?.links ?? []}
         revealed={revealed}
-        revealControl={canPeek ? "eye" : "label"}
         showLinksAlways
-        revealLabel={t("pages.championship.summer.revealColumn", { name: roundName })}
-        concealLabel={t("pages.championship.summer.hideColumn", { name: roundName })}
+        revealLabel={t("pages.championship.summer.revealResults")}
         victoryLabel={(name) => t("pages.championship.victory", { name })}
         watchLabel={t("pages.championship.watch")}
-        onReveal={canPeek ? () => setPeek(true) : undefined}
-        onConceal={canPeek ? () => setPeek(false) : undefined}
       />
       </div>
     </ModalApp>

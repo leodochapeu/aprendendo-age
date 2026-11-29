@@ -272,6 +272,8 @@ export const enMessages: TranslationTree = {
         jump: "Jump to phase",
         revealColumn: "Reveal {{name}} results",
         hideColumn: "Hide {{name}} results",
+        revealResults: "Reveal results",
+        hideResults: "Hide results",
         final: "Final",
         third: "3rd place",
         phase: {
