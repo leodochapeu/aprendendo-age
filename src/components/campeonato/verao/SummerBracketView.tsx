@@ -9,6 +9,7 @@ import { SUMMER_DRAW, linkSummerDraw } from "@/components/campeonato/verao/draw"
 import { ModalApp } from "@/components/ui/ModalApp";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { Locale } from "@/i18n/types";
+import { formatChampionshipDateTime } from "@/lib/championshipTime";
 import type { ChampionshipDetail, ChampionshipFixture, ChampionshipPlayer } from "@/lib/championshipsApi";
 import { fetchAomRacePlayersByIds } from "@/lib/playersApi";
 import { cn } from "@/lib/cn";
@@ -488,11 +489,14 @@ function MatchModal({
   const round = SUMMER_ROUNDS[match.round];
   const roundName = match.badge === "third" ? t("pages.championship.summer.third") : match.badge === "final" ? t("pages.championship.summer.final") : round ? t(`pages.championship.summer.rounds.${round.key}`) : "";
   const revealed = showResult;
-  const when = fixture?.scheduledAt ? new Date(fixture.scheduledAt) : null;
-  const whenLabel =
-    when && !Number.isNaN(when.getTime())
-      ? when.toLocaleString(locale === "en" ? "en-US" : "pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
-      : t("pages.championship.summer.unscheduled");
+  const whenLabel = fixture?.scheduledAt
+    ? formatChampionshipDateTime(fixture.scheduledAt, locale === "en" ? "en-US" : "pt-BR", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : t("pages.championship.summer.unscheduled");
   const md = seriesLabel(fixture?.seriesLength ?? seriesLength);
 
   return (

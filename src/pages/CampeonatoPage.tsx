@@ -18,6 +18,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocaleSwitch } from "@/hooks/useLocaleSwitch";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { Locale } from "@/i18n/types";
+import { championshipDayKey, formatChampionshipDateTime } from "@/lib/championshipTime";
 import { cn } from "@/lib/cn";
 import { localeAuthPath } from "@/lib/localeRoutes";
 import {
@@ -177,10 +178,7 @@ function dayKeyFromDate(date: Date) {
 }
 
 function dayKeyFromIso(iso: string | null | undefined) {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return dayKeyFromDate(date);
+  return championshipDayKey(iso);
 }
 
 function parseDayKey(key: string) {
@@ -198,7 +196,7 @@ function startOfWeek(date: Date) {
 
 function initialDayKey(fixtures: ChampionshipFixture[]) {
   const keys = [...new Set(fixtures.map((fixture) => dayKeyFromIso(fixture.scheduledAt)).filter(Boolean))].sort();
-  const today = dayKeyFromDate(new Date());
+  const today = championshipDayKey(new Date().toISOString());
   if (keys.length === 0) return today;
   return keys.find((key) => key >= today) ?? keys[keys.length - 1];
 }
@@ -1231,19 +1229,17 @@ function FixtureCard({
 }) {
   const { t, locale } = useTranslation();
   const dateLocale = dateLocaleOf(locale);
-  const when = fixture.scheduledAt ? new Date(fixture.scheduledAt) : null;
   const hasResult = fixtureHasResult(fixture);
   const visible = revealed && hasResult;
-  const whenLabel =
-    !when || Number.isNaN(when.getTime())
-      ? ""
-      : when.toLocaleString(dateLocale, {
-          day: "2-digit",
-          month: "short",
-          ...(layout === "stack" ? {} : { year: "numeric" as const }),
-          hour: "2-digit",
-          minute: "2-digit",
-        });
+  const whenLabel = fixture.scheduledAt
+    ? formatChampionshipDateTime(fixture.scheduledAt, dateLocale, {
+        day: "2-digit",
+        month: "short",
+        ...(layout === "stack" ? {} : { year: "numeric" as const }),
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
   const playerA = camp.players.find((player) => player.id === fixture.playerAId) ?? {
     name: fixture.feederA || playerName(camp, fixture.playerAId),
     logoUrl: "",
@@ -1413,7 +1409,7 @@ function FixtureMonthCalendar({
 }) {
   const { t, locale } = useTranslation();
   const dateLocale = dateLocaleOf(locale);
-  const todayKey = dayKeyFromDate(new Date());
+  const todayKey = championshipDayKey(new Date().toISOString());
   const [cursor, setCursor] = useState(() => {
     const base = parseDayKey(selectedKey) ?? new Date();
     return { year: base.getFullYear(), month: base.getMonth() };
@@ -1562,7 +1558,7 @@ function Calendar({
   }, [camp.fixtures, markedDays]);
   const selectedDate = parseDayKey(selectedKey) ?? new Date();
   const weekStart = startOfWeek(selectedDate);
-  const todayKey = dayKeyFromDate(new Date());
+  const todayKey = championshipDayKey(new Date().toISOString());
   const weekDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(weekStart);
     date.setDate(weekStart.getDate() + index);
