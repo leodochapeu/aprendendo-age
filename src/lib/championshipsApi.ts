@@ -51,6 +51,8 @@ export type ChampionshipGame = {
   mapName: string;
   godA: string;
   godB: string;
+  /** Link gravado neste lançamento. Vazio quando a partida não tem vídeo. */
+  videoUrl: string;
 };
 
 export type ChampionshipLink = {
@@ -58,6 +60,24 @@ export type ChampionshipLink = {
   label: string;
   url: string;
 };
+
+function sameStreamUrl(a: string, b: string) {
+  return a.trim() === b.trim();
+}
+
+/** Link do lançamento desta partida, com o nome salvo no confronto quando existir. */
+export function gameLaunchLink(game: ChampionshipGame, links: ChampionshipLink[]): ChampionshipLink | null {
+  const url = game.videoUrl.trim();
+  if (!url) return null;
+  const named = links.find((link) => sameStreamUrl(link.url, url));
+  return { id: `${game.id}-video`, label: named?.label?.trim() || "", url };
+}
+
+/** Streams cadastradas na agenda, sem repetir o vídeo de um lançamento. */
+export function fixtureAgendaLinks(fixture: Pick<ChampionshipFixture, "links" | "games">): ChampionshipLink[] {
+  const used = new Set(fixture.games.map((game) => game.videoUrl.trim()).filter(Boolean));
+  return fixture.links.filter((link) => !used.has(link.url.trim()));
+}
 
 export type ChampionshipStageFormat = "groups" | "single_elim" | "double_elim" | "custom";
 export type ChampionshipFixtureSection = "group" | "winners" | "losers" | "grand_final";
@@ -358,7 +378,7 @@ export async function fetchChampionshipBySlug(slug: string, includeDev = false):
     fixtureIds.length
       ? supabase
           .from("championship_fixture_games")
-          .select("id, fixture_id, winner_side, map_name, god_a, god_b, played_at")
+          .select("id, fixture_id, winner_side, map_name, god_a, god_b, video_url, played_at")
           .in("fixture_id", fixtureIds)
           .order("played_at", { ascending: true })
       : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
@@ -447,6 +467,7 @@ export async function fetchChampionshipBySlug(slug: string, includeDev = false):
           mapName: (game.map_name as string) || "",
           godA: (game.god_a as string) || "",
           godB: (game.god_b as string) || "",
+          videoUrl: typeof game.video_url === "string" ? game.video_url.trim() : "",
         })),
       stageId: (fixture.stage_id as string | null) ?? null,
       section:

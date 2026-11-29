@@ -200,7 +200,7 @@ export function EpicMatchCard({
 
           {(showLinksAlways || revealed) && links.length > 0 ? (
             <div className={cn("flex min-w-0 flex-wrap justify-center", compact ? "mt-2 gap-1" : "mt-4 gap-2")}>
-              {links.map((link, index) => (
+              {links.map((link) => (
                 <a
                   key={link.id}
                   href={link.url}
@@ -214,7 +214,7 @@ export function EpicMatchCard({
                   <span className={cn("inline-flex shrink-0 items-center justify-center rounded-full border border-current", compact ? "h-3.5 w-3.5 text-[8px]" : "h-5 w-5")} aria-hidden>
                     ▶
                   </span>
-                  <span className="truncate">{index === 0 ? watchLabel : link.label}</span>
+                  <span className="truncate">{streamCaption(link.label, watchLabel)}</span>
                 </a>
               ))}
             </div>
@@ -223,6 +223,12 @@ export function EpicMatchCard({
       </article>
     </div>
   );
+}
+
+function streamCaption(label: string, watchLabel: string) {
+  const name = label.trim();
+  if (!name || name.toLowerCase() === "live") return watchLabel;
+  return name;
 }
 
 function ResultEye({ off }: { off?: boolean }) {

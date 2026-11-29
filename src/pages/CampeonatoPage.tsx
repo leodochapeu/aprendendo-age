@@ -24,6 +24,8 @@ import { localeAuthPath } from "@/lib/localeRoutes";
 import {
   fetchChampionshipBySlug,
   fetchMyChampionshipEntry,
+  fixtureAgendaLinks,
+  gameLaunchLink,
   localizedChampionshipField,
   submitChampionshipEntry,
   type ChampionshipDetail,
@@ -1248,44 +1250,71 @@ function FixtureCard({
     logoUrl: "",
   };
   const games = visible && fixture.games.length > 0 ? fixture.games : [null];
+  const agendaLinks = fixtureAgendaLinks(fixture);
   const compact = layout === "stack";
+  const watchLabel = t("pages.championship.watch");
 
   return (
     <div className={cn("grid min-w-0", compact ? "gap-2" : "gap-3")}>
-      {games.map((game, index) => (
-        <EpicMatchCard
-          key={game?.id ?? fixture.id}
-          locale={locale}
-          campLogoUrl={camp.logoUrl}
-          playerA={{ name: playerA.name, logoUrl: playerA.logoUrl }}
-          playerB={{ name: playerB.name, logoUrl: playerB.logoUrl }}
-          scoreA={visible ? fixture.scoreA : null}
-          scoreB={visible ? fixture.scoreB : null}
-          mapName={game?.mapName ?? ""}
-          godA={game?.godA ?? ""}
-          godB={game?.godB ?? ""}
-          winner={visible ? (game ? game.winnerSide : fixture.scoreA === fixture.scoreB ? null : fixture.scoreA > fixture.scoreB ? "A" : "B") : null}
-          whenLabel={whenLabel}
-          roundLabel={
-            fixture.seriesLength === 1
-              ? `${fixture.roundLabel} · MD1`
-              : fixture.seriesLength === 5
-                ? `${fixture.roundLabel} · MD5`
-                : fixture.seriesLength === 7
-                  ? `${fixture.roundLabel} · MD7`
-                  : fixture.seriesLength === 3
-                    ? `${fixture.roundLabel} · MD3`
-                    : fixture.roundLabel
-          }
-          links={visible ? fixture.links : []}
-          revealed={visible}
-          compact={compact}
-          revealLabel={t("pages.championship.revealThis")}
-          victoryLabel={(name) => t("pages.championship.victory", { name })}
-          watchLabel={t("pages.championship.watch")}
-          onReveal={index === 0 && hasResult && !revealed ? onReveal : undefined}
-        />
-      ))}
+      {agendaLinks.length > 0 ? (
+        <div className={cn("flex flex-wrap justify-end", compact ? "gap-1" : "gap-2")}>
+          {agendaLinks.map((link) => {
+            const name = link.label.trim();
+            const caption = !name || name.toLowerCase() === "live" ? watchLabel : name;
+            return (
+              <a
+                key={link.id}
+                href={link.url}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(
+                  "inline-flex max-w-full min-w-0 items-center rounded-full border border-amber-400/40 bg-black/50 font-medium text-amber-100",
+                  compact ? "gap-1 px-2 py-1 text-[10px]" : "gap-1.5 px-3 py-1 text-xs",
+                )}
+              >
+                <span className="truncate">{caption}</span>
+              </a>
+            );
+          })}
+        </div>
+      ) : null}
+      {games.map((game, index) => {
+        const launch = game ? gameLaunchLink(game, fixture.links) : null;
+        return (
+          <EpicMatchCard
+            key={game?.id ?? fixture.id}
+            locale={locale}
+            campLogoUrl={camp.logoUrl}
+            playerA={{ name: playerA.name, logoUrl: playerA.logoUrl }}
+            playerB={{ name: playerB.name, logoUrl: playerB.logoUrl }}
+            scoreA={visible ? fixture.scoreA : null}
+            scoreB={visible ? fixture.scoreB : null}
+            mapName={game?.mapName ?? ""}
+            godA={game?.godA ?? ""}
+            godB={game?.godB ?? ""}
+            winner={visible ? (game ? game.winnerSide : fixture.scoreA === fixture.scoreB ? null : fixture.scoreA > fixture.scoreB ? "A" : "B") : null}
+            whenLabel={whenLabel}
+            roundLabel={
+              fixture.seriesLength === 1
+                ? `${fixture.roundLabel} · MD1`
+                : fixture.seriesLength === 5
+                  ? `${fixture.roundLabel} · MD5`
+                  : fixture.seriesLength === 7
+                    ? `${fixture.roundLabel} · MD7`
+                    : fixture.seriesLength === 3
+                      ? `${fixture.roundLabel} · MD3`
+                      : fixture.roundLabel
+            }
+            links={visible && launch ? [launch] : []}
+            revealed={visible}
+            compact={compact}
+            revealLabel={t("pages.championship.revealThis")}
+            victoryLabel={(name) => t("pages.championship.victory", { name })}
+            watchLabel={watchLabel}
+            onReveal={index === 0 && hasResult && !revealed ? onReveal : undefined}
+          />
+        );
+      })}
     </div>
   );
 }

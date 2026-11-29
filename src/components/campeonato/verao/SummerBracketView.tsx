@@ -11,7 +11,14 @@ import { ModalApp } from "@/components/ui/ModalApp";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { Locale } from "@/i18n/types";
 import { formatChampionshipDateTime } from "@/lib/championshipTime";
-import type { ChampionshipDetail, ChampionshipFixture, ChampionshipPlayer } from "@/lib/championshipsApi";
+import {
+  fixtureAgendaLinks,
+  gameLaunchLink,
+  type ChampionshipDetail,
+  type ChampionshipFixture,
+  type ChampionshipLink,
+  type ChampionshipPlayer,
+} from "@/lib/championshipsApi";
 import { fetchAomRacePlayersByIds } from "@/lib/playersApi";
 import { cn } from "@/lib/cn";
 
@@ -519,6 +526,24 @@ function SeatLine({ seat, reserve = false }: { seat: Seat; reserve?: boolean }) 
   );
 }
 
+function AgendaStreamLink({ link, fallback }: { link: ChampionshipLink; fallback: string }) {
+  const name = link.label.trim();
+  const caption = !name || name.toLowerCase() === "live" ? fallback : name;
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noreferrer"
+      className="inline-flex max-w-[14rem] items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/40 px-3 py-1 text-sm font-medium text-amber-100 transition hover:bg-amber-950/60"
+    >
+      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px]" aria-hidden>
+        ▶
+      </span>
+      <span className="truncate">{caption}</span>
+    </a>
+  );
+}
+
 function MatchModal({
   camp,
   match,
@@ -564,6 +589,9 @@ function MatchModal({
   const md = seriesLabel(fixture?.seriesLength ?? seriesLength);
   const scheduled = Boolean(fixture?.scheduledAt);
   const revealText = revealed ? t("pages.championship.summer.hideResults") : t("pages.championship.summer.revealResults");
+  const watchLabel = t("pages.championship.watch");
+  const agendaLinks = fixture ? fixtureAgendaLinks(fixture) : [];
+  const games = fixture && fixture.games.length > 0 ? fixture.games : [null];
 
   return (
     <ModalApp
@@ -583,49 +611,56 @@ function MatchModal({
           >
             {whenLabel}
           </span>
-          {canPeek ? (
-            <button
-              type="button"
-              aria-pressed={revealed}
-              onClick={() => setPeek(!revealed)}
-              className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-black/40 py-1 pr-3 pl-1 text-sm font-medium text-amber-100 transition hover:bg-amber-950/60"
-            >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-400/50 bg-black/50">
-                <ColumnEye off={!revealed} />
-              </span>
-              {revealText}
-            </button>
-          ) : null}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {agendaLinks.map((link) => (
+              <AgendaStreamLink key={link.id} link={link} fallback={watchLabel} />
+            ))}
+            {canPeek ? (
+              <button
+                type="button"
+                aria-pressed={revealed}
+                onClick={() => setPeek(!revealed)}
+                className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-black/40 py-1 pr-3 pl-1 text-sm font-medium text-amber-100 transition hover:bg-amber-950/60"
+              >
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-400/50 bg-black/50">
+                  <ColumnEye off={!revealed} />
+                </span>
+                {revealText}
+              </button>
+            ) : null}
+          </div>
         </div>
       }
     >
-      <div className="overflow-hidden rounded-2xl">
-      <EpicMatchCard
-        locale={locale}
-        campLogoUrl={camp.logoUrl}
-        playerA={{ name: seatA.name, logoUrl: seatA.logoUrl }}
-        playerB={{ name: seatB.name, logoUrl: seatB.logoUrl }}
-        scoreA={revealed && fixture ? fixture.scoreA : null}
-        scoreB={revealed && fixture ? fixture.scoreB : null}
-        mapName={fixture?.games[0]?.mapName ?? ""}
-        godA={fixture?.games[0]?.godA ?? ""}
-        godB={fixture?.games[0]?.godB ?? ""}
-        winner={
-          revealed && fixture && fixture.scoreA !== fixture.scoreB
-            ? fixture.scoreA > fixture.scoreB
-              ? "A"
-              : "B"
-            : null
-        }
-        whenLabel={whenLabel}
-        roundLabel={roundName}
-        links={fixture?.links ?? []}
-        revealed={revealed}
-        showLinksAlways
-        revealLabel={t("pages.championship.summer.revealResults")}
-        victoryLabel={(name) => t("pages.championship.victory", { name })}
-        watchLabel={t("pages.championship.watch")}
-      />
+      <div className="grid gap-3">
+        {games.map((game) => {
+          const launch = game && fixture ? gameLaunchLink(game, fixture.links) : null;
+          const gameScore =
+            revealed && game ? { a: game.winnerSide === "A" ? 1 : 0, b: game.winnerSide === "B" ? 1 : 0 } : null;
+          return (
+            <div key={game?.id ?? fixture?.id ?? "pending"} className="overflow-hidden rounded-2xl">
+              <EpicMatchCard
+                locale={locale}
+                campLogoUrl={camp.logoUrl}
+                playerA={{ name: seatA.name, logoUrl: seatA.logoUrl }}
+                playerB={{ name: seatB.name, logoUrl: seatB.logoUrl }}
+                scoreA={gameScore ? gameScore.a : revealed && fixture ? fixture.scoreA : null}
+                scoreB={gameScore ? gameScore.b : revealed && fixture ? fixture.scoreB : null}
+                mapName={game?.mapName ?? ""}
+                godA={game?.godA ?? ""}
+                godB={game?.godB ?? ""}
+                winner={revealed && game ? game.winnerSide : null}
+                whenLabel={whenLabel}
+                roundLabel={roundName}
+                links={revealed && launch ? [launch] : []}
+                revealed={revealed}
+                revealLabel={t("pages.championship.summer.revealResults")}
+                victoryLabel={(name) => t("pages.championship.victory", { name })}
+                watchLabel={watchLabel}
+              />
+            </div>
+          );
+        })}
       </div>
     </ModalApp>
   );
