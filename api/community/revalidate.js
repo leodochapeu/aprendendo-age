@@ -1,8 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 
 import { tagsForCatalog, tagsForTable, purgeTags } from "./purgeTags.js";
-import { createClient } from "@supabase/supabase-js";
-import { readSupabaseEnv } from "./supabase.js";
+import { createUserClient } from "./supabase.js";
 
 const STAFF_ROLES = new Set(["admin", "moderator", "streamer"]);
 
@@ -29,12 +28,8 @@ function bearerToken(req) {
 }
 
 async function roleForToken(token) {
-  const env = readSupabaseEnv();
-  if (!env || !token) return null;
-  const supabase = createClient(env.url, env.anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  const supabase = createUserClient(token);
+  if (!supabase || !token) return null;
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user) return null;
   const profile = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();

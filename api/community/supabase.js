@@ -27,6 +27,13 @@ function loadLocalEnv() {
   }
 }
 
+const SERVER_AUTH = {
+  persistSession: false,
+  autoRefreshToken: false,
+  detectSessionInUrl: false,
+  lock: async (_name, _acquireTimeout, fn) => fn(),
+};
+
 /** Chave anon no servidor: as policies de leitura pública continuam valendo. */
 export function readSupabaseEnv() {
   loadLocalEnv();
@@ -40,10 +47,19 @@ export function createCatalogClient() {
   const env = readSupabaseEnv();
   if (!env) return null;
   return createClient(env.url, env.anonKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
+    auth: SERVER_AUTH,
+    accessToken: async () => null,
+  });
+}
+
+/** Cliente com a sessão de quem gravou, para o purge conferir o papel. */
+export function createUserClient(accessToken) {
+  const env = readSupabaseEnv();
+  if (!env || !accessToken) return null;
+  return createClient(env.url, env.anonKey, {
+    auth: SERVER_AUTH,
+    global: {
+      headers: { Authorization: `Bearer ${accessToken}` },
     },
   });
 }
