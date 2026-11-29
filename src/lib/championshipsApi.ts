@@ -73,10 +73,17 @@ export function gameLaunchLink(game: ChampionshipGame, links: ChampionshipLink[]
   return { id: `${game.id}-video`, label: named?.label?.trim() || "", url };
 }
 
-/** Streams cadastradas na agenda, sem repetir o vídeo de um lançamento. */
+/**
+ * Stream cadastrada na agenda do confronto.
+ * Links que só existem por causa de um lançamento ficam no card daquela partida.
+ * Se a stream da agenda foi reutilizada num lançamento, ela continua aqui (é a mais antiga).
+ */
 export function fixtureAgendaLinks(fixture: Pick<ChampionshipFixture, "links" | "games">): ChampionshipLink[] {
   const used = new Set(fixture.games.map((game) => game.videoUrl.trim()).filter(Boolean));
-  return fixture.links.filter((link) => !used.has(link.url.trim()));
+  const unused = fixture.links.filter((link) => !used.has(link.url.trim()));
+  if (unused.length > 0) return unused;
+  const oldest = fixture.links[0];
+  return oldest ? [oldest] : [];
 }
 
 export type ChampionshipStageFormat = "groups" | "single_elim" | "double_elim" | "custom";
@@ -373,7 +380,11 @@ export async function fetchChampionshipBySlug(slug: string, includeDev = false):
   const fixtureIds = (fixtures ?? []).map((fixture) => fixture.id as string);
   const [{ data: links }, { data: games }, flowNodesResult, flowEdgesResult] = await Promise.all([
     fixtureIds.length
-      ? supabase.from("championship_fixture_links").select("id, fixture_id, label, url").in("fixture_id", fixtureIds)
+      ? supabase
+          .from("championship_fixture_links")
+          .select("id, fixture_id, label, url, created_at")
+          .in("fixture_id", fixtureIds)
+          .order("created_at", { ascending: true })
       : Promise.resolve({ data: [] as Array<{ id: string; fixture_id: string; label: string; url: string }> }),
     fixtureIds.length
       ? supabase

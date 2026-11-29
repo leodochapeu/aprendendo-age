@@ -528,18 +528,19 @@ function SeatLine({ seat, reserve = false }: { seat: Seat; reserve?: boolean }) 
 
 function AgendaStreamLink({ link, fallback }: { link: ChampionshipLink; fallback: string }) {
   const name = link.label.trim();
-  const caption = !name || name.toLowerCase() === "live" ? fallback : name;
+  const streamName = !name || name.toLowerCase() === "live" ? "" : name;
   return (
     <a
       href={link.url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex max-w-[14rem] items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/40 px-3 py-1 text-sm font-medium text-amber-100 transition hover:bg-amber-950/60"
+      title={streamName || link.url}
+      className="inline-flex max-w-[16rem] items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/40 px-3 py-1 text-sm font-medium text-amber-100 transition hover:bg-amber-950/60"
     >
       <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[10px]" aria-hidden>
         ▶
       </span>
-      <span className="truncate">{caption}</span>
+      <span className="truncate">{streamName ? `${fallback} · ${streamName}` : fallback}</span>
     </a>
   );
 }

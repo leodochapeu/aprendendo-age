@@ -10,7 +10,7 @@ type Props = {
   description?: ReactNode;
   children?: ReactNode;
   className?: string;
-  /** Painel mais largo, para um conteúdo que cabe sem rolagem. */
+  /** Painel mais largo. O miolo rola se passar da altura da tela. */
   wide?: boolean;
 };
 
@@ -81,7 +81,7 @@ export function ModalApp({ open, onClose, title, description, children, classNam
           </div>
 
           {hasDescription || children ? (
-            <div className={cn("min-h-0 flex-1 space-y-4 px-5 py-5", wide ? "overflow-hidden sm:px-8 sm:py-6" : "overflow-x-hidden overflow-y-auto")}>
+            <div className={cn("min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-5", wide && "sm:px-8 sm:py-6")}>
               {hasDescription ? (
                 <div id={descriptionId} className="text-sm text-zinc-300">
                   {description}
