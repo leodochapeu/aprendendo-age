@@ -267,6 +267,8 @@ export const ptMessages: TranslationTree = {
         loser: "Perdedor",
         draw: "Sorteio",
         unscheduled: "Horário ainda não definido",
+        marked: "Partida marcada",
+        seriesDone: "Série concluída",
         jump: "Ir para a fase",
         revealColumn: "Revelar resultados de {{name}}",
         hideColumn: "Ocultar resultados de {{name}}",

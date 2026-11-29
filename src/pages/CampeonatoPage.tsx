@@ -621,7 +621,6 @@ export function CampeonatoPage() {
                       camp={camp}
                       revealedAll={spoilers.brackets.all}
                       revealedIds={spoilers.brackets.ids}
-                      onReveal={(fixtureId) => revealFixture("brackets", fixtureId)}
                     />
                   ) : null}
                   {isSummerTournament(camp.slug) ? null : (

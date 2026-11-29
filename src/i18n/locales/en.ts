@@ -267,6 +267,8 @@ export const enMessages: TranslationTree = {
         loser: "Loser",
         draw: "Draw",
         unscheduled: "Time not set yet",
+        marked: "Match scheduled",
+        seriesDone: "Series complete",
         jump: "Jump to phase",
         revealColumn: "Reveal {{name}} results",
         hideColumn: "Hide {{name}} results",
