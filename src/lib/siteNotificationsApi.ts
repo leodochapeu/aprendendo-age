@@ -1,4 +1,4 @@
-import { readCommunityCatalog } from "@/lib/communityCatalog";
+import { readCommunityCatalog, revalidateCommunityCatalog } from "@/lib/communityCatalog";
 import { createSupabaseClient, createSupabasePublicClient } from "@/lib/supabase/client";
 
 import {
@@ -198,6 +198,7 @@ export async function sendSiteNotification(input: SendSiteNotificationInput): Pr
     .single();
 
   if (error) return { ok: false, message: "SAVE" };
+  await revalidateCommunityCatalog("notifications");
   return { ok: true };
 }
 
@@ -276,6 +277,7 @@ export async function updateSiteNotification(input: UpdateSiteNotificationInput)
     .maybeSingle();
 
   if (error || !data) return { ok: false, message: "SAVE" };
+  await revalidateCommunityCatalog("notifications");
   return { ok: true };
 }
 
@@ -291,6 +293,7 @@ export async function publishSiteNotificationNow(id: string): Promise<Notificati
     .maybeSingle();
 
   if (error || !data) return { ok: false, message: "SAVE" };
+  await revalidateCommunityCatalog("notifications");
   return { ok: true };
 }
 
@@ -300,5 +303,6 @@ export async function deleteSiteNotification(id: string): Promise<NotificationMu
 
   const { data, error } = await session.supabase.from("site_notifications").delete().eq("id", id).select("id");
   if (error || !data?.length) return { ok: false, message: "SAVE" };
+  await revalidateCommunityCatalog("notifications");
   return { ok: true };
 }

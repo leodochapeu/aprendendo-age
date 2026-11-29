@@ -10,6 +10,7 @@ import {
 } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 
+import { revalidateCommunityCatalog } from "@/lib/communityCatalog";
 import {
   AOMSTATS_UNSYNC_DB_UPDATE,
   aomStatsSyncPayloadToDbUpdate,
@@ -241,6 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq("id", u.id);
 
       if (error) return { ok: false, message: error.message };
+      await revalidateCommunityCatalog("players");
 
       const aomstatsId = Number.parseInt(payload.aomstatsId, 10);
       if (Number.isFinite(aomstatsId) && aomstatsId > 0) {
@@ -270,6 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { error } = await supabase.from("profiles").update(AOMSTATS_UNSYNC_DB_UPDATE).eq("id", u.id);
     if (error) return { ok: false, message: error.message };
+    await revalidateCommunityCatalog("players");
 
     const godsDelete = await deleteProfileGods(supabase, u.id);
     if (!godsDelete.ok) {

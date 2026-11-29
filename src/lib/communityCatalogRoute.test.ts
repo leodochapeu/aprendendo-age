@@ -31,7 +31,7 @@ describe("handleCatalog", () => {
     await handleCatalog({ method: "GET" }, res, "clans", async () => [{ id: "1", tag: "CaOK" }]);
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body)).toEqual([{ id: "1", tag: "CaOK" }]);
-    expect(res.headers.get("cache-control")).toBe("public, max-age=60, stale-while-revalidate=3600");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
     expect(res.headers.get("vercel-cdn-cache-control")).toBe("public, s-maxage=3600, stale-while-revalidate=86400");
     expect(res.headers.get("vercel-cache-tag")).toBe("community, community-clans");
   });

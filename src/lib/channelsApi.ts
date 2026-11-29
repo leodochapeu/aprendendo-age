@@ -1,6 +1,6 @@
 import type { Channel } from "@/data/channels";
 import { normalizeChannelCategory } from "@/lib/channelCategory";
-import { readCommunityCatalog } from "@/lib/communityCatalog";
+import { readCommunityCatalog, revalidateCommunityCatalog } from "@/lib/communityCatalog";
 import { createSupabaseClient, createSupabasePublicClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
@@ -154,5 +154,6 @@ export async function createStreamerChannel(
 
   if (error) return { ok: false, message: "INSERT_ERROR" };
 
+  await revalidateCommunityCatalog("channels");
   return { ok: true, id: data.id as string };
 }

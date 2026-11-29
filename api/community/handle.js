@@ -26,7 +26,7 @@ function sendJson(res, status, body) {
 function applyCatalogHeaders(res, catalog) {
   const tag = COMMUNITY_CATALOG_TAGS[catalog];
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=3600");
+  res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
   res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
   res.setHeader("Vercel-Cache-Tag", `community, ${tag}`);
   res.setHeader("X-Content-Type-Options", "nosniff");

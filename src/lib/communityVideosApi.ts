@@ -1,9 +1,9 @@
-import { isRecord, readCommunityCatalog } from "@/lib/communityCatalog";
+import { isRecord, readCommunityCatalog, revalidateCommunityCatalog } from "@/lib/communityCatalog";
 import { createSupabaseClient, createSupabasePublicClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { extractYouTubeVideoId } from "@/lib/youtubeEmbed";
 
 const VIDEOS_CATALOG = "/api/community/videos";
-import { extractYouTubeVideoId } from "@/lib/youtubeEmbed";
 
 export type CommunityVideoTag = {
   id: string;
@@ -394,6 +394,7 @@ export async function approveCommunityVideo(
     .eq("status", "pending");
 
   if (error) return { ok: false, message: error.message };
+  await revalidateCommunityCatalog("videos");
   return { ok: true };
 }
 
