@@ -5,8 +5,11 @@ import {
   upgradeSteamStaticAvatarUrl,
 } from "@/lib/steamAvatarUrl";
 import { clanSlugFromTag } from "@/lib/clanSlug";
+import { isRecord, readCommunityCatalog } from "@/lib/communityCatalog";
 import { createSupabasePublicClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+
+const PLAYERS_CATALOG = "/api/community/players";
 
 export type AomRacePlayer = {
   id: string;
@@ -162,8 +165,19 @@ export function playerProfilePagePath(profileId: string, locale: "pt" | "en" = "
   return locale === "en" ? `/player/${profileId}` : `/jogador/${profileId}`;
 }
 
+function mapPlayerRows(rows: unknown[]): AomRacePlayer[] {
+  return rows
+    .map((row) => mapRow(row as Parameters<typeof mapRow>[0]))
+    .filter((player): player is AomRacePlayer => player != null);
+}
+
 /** Jogadores sincronizados vinculados a um clã (`profiles.clan_id`). */
 export async function fetchClanPlayers(clanId: string): Promise<AomRacePlayer[]> {
+  const rows = await readCommunityCatalog(PLAYERS_CATALOG);
+  if (rows) {
+    return mapPlayerRows(rows.filter((row) => isRecord(row) && row.clan_id === clanId));
+  }
+
   if (!isSupabaseConfigured()) return [];
 
   const supabase = createSupabasePublicClient();
@@ -179,30 +193,41 @@ export async function fetchClanPlayers(clanId: string): Promise<AomRacePlayer[]>
       .order("aomstats_rr", { ascending: false }),
   );
 
-  return data
-    .map((row) => mapRow(row as Parameters<typeof mapRow>[0]))
-    .filter((p): p is AomRacePlayer => p != null);
+  return mapPlayerRows(data);
+}
+
+async function fetchAomRacePlayersByIdsFromDatabase(ids: string[]): Promise<AomRacePlayer[]> {
+  if (!isSupabaseConfigured() || ids.length === 0) return [];
+
+  const supabase = createSupabasePublicClient();
+  if (!supabase) return [];
+
+  const data = await selectPublicPlayers((columns) => supabase.from("profiles").select(columns).in("id", ids));
+  return mapPlayerRows(data);
 }
 
 /** Snapshots da Corrida AoM para os perfis informados. Quem não tem RR fica de fora. */
 export async function fetchAomRacePlayersByIds(ids: string[]): Promise<AomRacePlayer[]> {
   const unique = [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
-  if (!isSupabaseConfigured() || unique.length === 0) return [];
+  if (unique.length === 0) return [];
 
-  const supabase = createSupabasePublicClient();
-  if (!supabase) return [];
+  const rows = await readCommunityCatalog(PLAYERS_CATALOG);
+  if (!rows) return fetchAomRacePlayersByIdsFromDatabase(unique);
 
-  const data = await selectPublicPlayers((columns) =>
-    supabase.from("profiles").select(columns).in("id", unique),
-  );
+  const byId = new Map(mapPlayerRows(rows).map((player) => [player.id, player]));
+  const missing = unique.filter((id) => !byId.has(id));
+  if (missing.length > 0) {
+    const extra = await fetchAomRacePlayersByIdsFromDatabase(missing);
+    for (const player of extra) byId.set(player.id, player);
+  }
 
-  return data
-    .map((row) => mapRow(row as Parameters<typeof mapRow>[0]))
-    .filter((player): player is AomRacePlayer => player != null);
+  return unique.flatMap((id) => {
+    const player = byId.get(id);
+    return player ? [player] : [];
+  });
 }
 
-/** Lista jogadores com snapshot AoM Stats para a Corrida AoM. */
-export async function fetchAomRacePlayers(): Promise<AomRacePlayer[]> {
+async function fetchAomRacePlayersFromDatabase(): Promise<AomRacePlayer[]> {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = createSupabasePublicClient();
@@ -217,19 +242,30 @@ export async function fetchAomRacePlayers(): Promise<AomRacePlayer[]> {
       .order("aomstats_rr", { ascending: false }),
   );
 
-  return data
-    .map((row) => mapRow(row as Parameters<typeof mapRow>[0]))
-    .filter((p): p is AomRacePlayer => p != null);
+  return mapPlayerRows(data);
+}
+
+/** Lista jogadores com snapshot AoM Stats para a Corrida AoM. */
+export async function fetchAomRacePlayers(): Promise<AomRacePlayer[]> {
+  const rows = await readCommunityCatalog(PLAYERS_CATALOG);
+  if (rows) return mapPlayerRows(rows);
+  return fetchAomRacePlayersFromDatabase();
 }
 
 /** Perfil público de um jogador sincronizado ao AoM Stats. */
 export async function fetchAomRacePlayerById(profileId: string): Promise<AomRacePlayer | null> {
+  const rows = await readCommunityCatalog(PLAYERS_CATALOG);
+  if (rows) {
+    const row = rows.find((item) => isRecord(item) && item.id === profileId);
+    if (row) return mapRow(row as Parameters<typeof mapRow>[0]);
+  }
+
   if (!isSupabaseConfigured()) return null;
 
   const supabase = createSupabasePublicClient();
   if (!supabase) return null;
 
-  const rows = await selectPublicPlayers(async (columns) => {
+  const data = await selectPublicPlayers(async (columns) => {
     const res = await supabase
       .from("profiles")
       .select(columns)
@@ -240,7 +276,7 @@ export async function fetchAomRacePlayerById(profileId: string): Promise<AomRace
     return { data: res.data ? [res.data] : [], error: res.error };
   });
 
-  const data = rows[0];
-  if (!data) return null;
-  return mapRow(data as Parameters<typeof mapRow>[0]);
+  const row = data[0];
+  if (!row) return null;
+  return mapRow(row as Parameters<typeof mapRow>[0]);
 }

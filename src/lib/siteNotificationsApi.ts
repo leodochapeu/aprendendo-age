@@ -1,11 +1,15 @@
+import { readCommunityCatalog } from "@/lib/communityCatalog";
 import { createSupabaseClient, createSupabasePublicClient } from "@/lib/supabase/client";
 
 import {
   notificationImageExtension,
+  notificationPhase,
   NOTIFICATION_HISTORY_PAGE_SIZE,
   NOTIFICATION_PREVIEW_LIMIT,
   type SiteNotification,
 } from "@/lib/siteNotifications";
+
+const NOTIFICATIONS_CATALOG = "/api/community/notifications";
 
 const BUCKET = "site-notifications";
 
@@ -69,8 +73,37 @@ function mapNotification(row: SiteNotificationRow): SiteNotification {
   };
 }
 
+/** Recorte do sino: no máximo 10 avisos, com `total` só um acima quando ainda há mais. */
+export function notificationPreviewFromFeed(items: readonly SiteNotification[]): NotificationPreview {
+  const rows = items.slice(0, NOTIFICATION_PREVIEW_LIMIT + 1);
+  const preview = rows.slice(0, NOTIFICATION_PREVIEW_LIMIT);
+  return {
+    ok: true,
+    preview,
+    total: rows.length > NOTIFICATION_PREVIEW_LIMIT ? preview.length + 1 : preview.length,
+    activeIds: preview.map((item) => item.id),
+  };
+}
+
+export function notificationPageFromFeed(items: readonly SiteNotification[], offset: number): NotificationPage {
+  const start = Math.max(0, offset);
+  return { ok: true, items: items.slice(start, start + NOTIFICATION_HISTORY_PAGE_SIZE) };
+}
+
+async function readPublicNotifications(): Promise<SiteNotification[] | null> {
+  const rows = await readCommunityCatalog(NOTIFICATIONS_CATALOG);
+  if (!rows) return null;
+  const now = Date.now();
+  return (rows as SiteNotificationRow[])
+    .map(mapNotification)
+    .filter((item) => notificationPhase(item.startsAt, item.expiresAt, now) === "active");
+}
+
 /** Leitura anônima: a policy só devolve avisos já iniciados e ainda válidos. */
 export async function fetchNotificationPreview(): Promise<NotificationPreview> {
+  const cached = await readPublicNotifications();
+  if (cached) return notificationPreviewFromFeed(cached);
+
   const supabase = createSupabasePublicClient();
   if (!supabase) return { ok: false, reason: "unconfigured" };
 
@@ -97,6 +130,9 @@ export async function fetchNotificationPreview(): Promise<NotificationPreview> {
 }
 
 export async function fetchNotificationPage(offset: number): Promise<NotificationPage> {
+  const cached = await readPublicNotifications();
+  if (cached) return notificationPageFromFeed(cached, offset);
+
   const supabase = createSupabasePublicClient();
   if (!supabase) return { ok: false, reason: "unconfigured" };
 

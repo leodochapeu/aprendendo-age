@@ -1,7 +1,10 @@
 import type { Channel } from "@/data/channels";
 import { normalizeChannelCategory } from "@/lib/channelCategory";
+import { readCommunityCatalog } from "@/lib/communityCatalog";
 import { createSupabaseClient, createSupabasePublicClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+
+const CHANNELS_CATALOG = "/api/community/channels";
 
 export type { Channel, ChannelCategory } from "@/data/channels";
 
@@ -27,42 +30,40 @@ function mapRow(row: {
   };
 }
 
-/** Canais gerais da comunidade (página Links Streamers). */
-export async function fetchStreamerChannels(): Promise<Channel[]> {
+function mapChannelRows(rows: unknown[]): Channel[] {
+  return rows.map((row) => mapRow(row as Parameters<typeof mapRow>[0]));
+}
+
+async function fetchChannelsFromDatabase(clanId: string | null): Promise<Channel[]> {
   if (!isSupabaseConfigured()) return [];
 
   const supabase = createSupabasePublicClient();
   if (!supabase) return [];
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("channels")
     .select(CHANNEL_SELECT)
-    .is("clan_id", null)
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
+  query = clanId == null ? query.is("clan_id", null) : query.eq("clan_id", clanId);
 
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
+  return mapChannelRows(data ?? []);
+}
 
-  return (data ?? []).map((row) => mapRow(row as Parameters<typeof mapRow>[0]));
+/** Canais gerais da comunidade (página Links Streamers). */
+export async function fetchStreamerChannels(): Promise<Channel[]> {
+  const rows = await readCommunityCatalog(CHANNELS_CATALOG);
+  if (rows) return mapChannelRows(rows).filter((channel) => channel.clanId == null);
+  return fetchChannelsFromDatabase(null);
 }
 
 /** Canais vinculados a um clã (`channels.clan_id`). */
 export async function fetchClanChannels(clanId: string): Promise<Channel[]> {
-  if (!isSupabaseConfigured()) return [];
-
-  const supabase = createSupabasePublicClient();
-  if (!supabase) return [];
-
-  const { data, error } = await supabase
-    .from("channels")
-    .select(CHANNEL_SELECT)
-    .eq("clan_id", clanId)
-    .order("sort_order", { ascending: true })
-    .order("name", { ascending: true });
-
-  if (error) throw new Error(error.message);
-
-  return (data ?? []).map((row) => mapRow(row as Parameters<typeof mapRow>[0]));
+  const rows = await readCommunityCatalog(CHANNELS_CATALOG);
+  if (rows) return mapChannelRows(rows).filter((channel) => channel.clanId === clanId);
+  return fetchChannelsFromDatabase(clanId);
 }
 
 export function channelImageUrl(channel: Pick<Channel, "imagePath">): string | undefined {
@@ -115,7 +116,7 @@ export async function createStreamerChannel(
   if (userError) return { ok: false, message: userError.message };
   if (!user) return { ok: false, message: "NOT_AUTHENTICATED" };
 
-  const existing = await fetchStreamerChannels();
+  const existing = await fetchChannelsFromDatabase(null);
   const sortOrder = computeSortOrder(payload.insertAfterId, existing);
   const needsShift = payload.insertAfterId !== "__last__";
 
