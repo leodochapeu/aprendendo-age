@@ -65,6 +65,17 @@ function sameStreamUrl(a: string, b: string) {
   return a.trim() === b.trim();
 }
 
+function seriesScore(
+  games: Array<{ fixture_id?: unknown; winner_side?: unknown }> | null,
+  fixtureId: string,
+  side: "A" | "B",
+  fallback: number,
+) {
+  const rows = (games ?? []).filter((game) => game.fixture_id === fixtureId);
+  if (rows.length === 0) return fallback;
+  return rows.filter((game) => game.winner_side === side).length;
+}
+
 /** Link do lançamento desta partida, com o nome salvo no confronto quando existir. */
 export function gameLaunchLink(game: ChampionshipGame, links: ChampionshipLink[]): ChampionshipLink | null {
   const url = game.videoUrl.trim();
@@ -465,8 +476,8 @@ export async function fetchChampionshipBySlug(slug: string, includeDev = false):
       status: fixture.status === "finished" || fixture.status === "cancelled" ? fixture.status : "scheduled",
       playerAId: (fixture.player_a_entry_id as string | null) ?? null,
       playerBId: (fixture.player_b_entry_id as string | null) ?? null,
-      scoreA: fixture.score_a as number,
-      scoreB: fixture.score_b as number,
+      scoreA: seriesScore(games, fixture.id as string, "A", fixture.score_a as number),
+      scoreB: seriesScore(games, fixture.id as string, "B", fixture.score_b as number),
       links: (links ?? [])
         .filter((link) => link.fixture_id === fixture.id)
         .map((link) => ({ id: link.id as string, label: (link.label as string) || "Live", url: link.url as string })),
@@ -474,7 +485,7 @@ export async function fetchChampionshipBySlug(slug: string, includeDev = false):
         .filter((game) => game.fixture_id === fixture.id)
         .map((game) => ({
           id: game.id as string,
-          winnerSide: game.winner_side === "B" ? "B" : "A",
+          winnerSide: game.winner_side === "B" ? ("B" as const) : ("A" as const),
           mapName: (game.map_name as string) || "",
           godA: (game.god_a as string) || "",
           godB: (game.god_b as string) || "",
