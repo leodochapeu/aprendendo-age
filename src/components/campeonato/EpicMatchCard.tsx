@@ -59,6 +59,10 @@ export function EpicMatchCard({
   victoryLabel,
   watchLabel,
   onReveal,
+  onConceal,
+  concealLabel,
+  revealControl = "label",
+  showLinksAlways = false,
 }: {
   locale: Locale;
   campLogoUrl: string;
@@ -79,6 +83,12 @@ export function EpicMatchCard({
   victoryLabel: (name: string) => string;
   watchLabel: string;
   onReveal?: () => void;
+  onConceal?: () => void;
+  concealLabel?: string;
+  /** `eye` troca o botão de texto por um olho que abre e fecha o placar. */
+  revealControl?: "label" | "eye";
+  /** Mostra Assistir mesmo com o placar fechado. */
+  showLinksAlways?: boolean;
 }) {
   const map = revealed ? resolveMatchMap(mapName, locale) : { title: "", bg: null };
   const leftGod = revealed ? resolveGodArt(godA) : { label: "", src: null };
@@ -160,7 +170,20 @@ export function EpicMatchCard({
             </div>
           )}
 
-          {!revealed && onReveal ? (
+          {revealControl === "eye" ? (
+            <div className={cn("flex justify-center", compact ? "mt-2" : "mt-4")}>
+              <button
+                type="button"
+                aria-pressed={revealed}
+                aria-label={revealed ? concealLabel || revealLabel : revealLabel}
+                title={revealed ? concealLabel || revealLabel : revealLabel}
+                onClick={() => (revealed ? onConceal?.() : onReveal?.())}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/50 bg-black/60 text-amber-100 shadow-md backdrop-blur-sm transition hover:bg-amber-950/70"
+              >
+                <ResultEye off={!revealed} />
+              </button>
+            </div>
+          ) : !revealed && onReveal ? (
             <div className={cn("flex justify-center", compact ? "mt-2" : "mt-4")}>
               <button
                 type="button"
@@ -175,9 +198,9 @@ export function EpicMatchCard({
             </div>
           ) : null}
 
-          {revealed && links.length > 0 ? (
+          {(showLinksAlways || revealed) && links.length > 0 ? (
             <div className={cn("flex min-w-0 flex-wrap justify-center", compact ? "mt-2 gap-1" : "mt-4 gap-2")}>
-              {links.map((link, index) => (
+              {links.map((link) => (
                 <a
                   key={link.id}
                   href={link.url}
@@ -191,7 +214,7 @@ export function EpicMatchCard({
                   <span className={cn("inline-flex shrink-0 items-center justify-center rounded-full border border-current", compact ? "h-3.5 w-3.5 text-[8px]" : "h-5 w-5")} aria-hidden>
                     ▶
                   </span>
-                  <span className="truncate">{index === 0 ? watchLabel : link.label}</span>
+                  <span className="truncate">{streamCaption(link.label, watchLabel)}</span>
                 </a>
               ))}
             </div>
@@ -199,6 +222,32 @@ export function EpicMatchCard({
         </div>
       </article>
     </div>
+  );
+}
+
+function streamCaption(label: string, watchLabel: string) {
+  const name = label.trim();
+  if (!name || name.toLowerCase() === "live") return watchLabel;
+  return name;
+}
+
+function ResultEye({ off }: { off?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      {off ? (
+        <>
+          <path d="M3 3l18 18" />
+          <path d="M10.6 6.2A10.6 10.6 0 0 1 12 6c5.5 0 9.2 4.2 10 6-.3.7-1 1.8-2 2.9" />
+          <path d="M6.1 6.7C4 8.1 2.6 10.2 2 12c.8 1.8 4.5 6 10 6 1.5 0 2.9-.3 4.1-.9" />
+          <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+        </>
+      ) : (
+        <>
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
+    </svg>
   );
 }
 

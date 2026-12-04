@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { matchCardMark } from "@/components/campeonato/verao/matchCardMark";
 import { SUMMER_MATCHES, SUMMER_ROUNDS } from "@/components/campeonato/verao/bracket";
 import { buildSummerFixtureDrafts, summerFixtureLabel } from "@/components/campeonato/verao/fixtures";
 import { SUMMER_DRAW, linkSummerDraw, summerSlotCodes } from "@/components/campeonato/verao/draw";
@@ -128,5 +129,24 @@ describe("potes do Torneio de Verão", () => {
     );
     expect(override.find((slot) => slot.code === "F1")?.player?.id).toBe("sala");
     expect(override.find((slot) => slot.code === "F2")?.player?.id).toBe("cebo");
+  });
+});
+
+describe("ícone do confronto", () => {
+  const base = { scheduledAt: null as string | null, status: "scheduled", scoreA: 0, scoreB: 0, seriesLength: 3 };
+
+  it("mostra live quando a data foi marcada e a série segue aberta", () => {
+    expect(matchCardMark({ ...base, scheduledAt: "2026-11-28T22:00:00.000Z" }, 3)).toBe("live");
+    expect(matchCardMark({ ...base, scheduledAt: "2026-11-28T22:00:00.000Z", scoreA: 1 }, 3)).toBe("live");
+  });
+
+  it("troca pelo check quando a série fecha", () => {
+    expect(matchCardMark({ ...base, scheduledAt: "2026-11-28T22:00:00.000Z", scoreA: 2 }, 3)).toBe("done");
+    expect(matchCardMark({ ...base, scheduledAt: "2026-11-28T22:00:00.000Z", status: "finished", scoreA: 2, scoreB: 1 }, 3)).toBe("done");
+  });
+
+  it("não marca confronto sem data e sem resultado", () => {
+    expect(matchCardMark(base, 3)).toBeNull();
+    expect(matchCardMark({ ...base, scheduledAt: "2026-11-28T22:00:00.000Z", status: "cancelled" }, 3)).toBeNull();
   });
 });

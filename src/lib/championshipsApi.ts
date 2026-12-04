@@ -51,6 +51,8 @@ export type ChampionshipGame = {
   mapName: string;
   godA: string;
   godB: string;
+  /** Link gravado neste lançamento. Vazio quando a partida não tem vídeo. */
+  videoUrl: string;
 };
 
 export type ChampionshipLink = {
@@ -58,6 +60,42 @@ export type ChampionshipLink = {
   label: string;
   url: string;
 };
+
+function sameStreamUrl(a: string, b: string) {
+  return a.trim() === b.trim();
+}
+
+function seriesScore(
+  games: Array<{ fixture_id?: unknown; winner_side?: unknown }> | null,
+  fixtureId: string,
+  side: "A" | "B",
+  fallback: number,
+) {
+  const rows = (games ?? []).filter((game) => game.fixture_id === fixtureId);
+  if (rows.length === 0) return fallback;
+  return rows.filter((game) => game.winner_side === side).length;
+}
+
+/** Link do lançamento desta partida, com o nome salvo no confronto quando existir. */
+export function gameLaunchLink(game: ChampionshipGame, links: ChampionshipLink[]): ChampionshipLink | null {
+  const url = game.videoUrl.trim();
+  if (!url) return null;
+  const named = links.find((link) => sameStreamUrl(link.url, url));
+  return { id: `${game.id}-video`, label: named?.label?.trim() || "", url };
+}
+
+/**
+ * Stream cadastrada na agenda do confronto.
+ * Links que só existem por causa de um lançamento ficam no card daquela partida.
+ * Se a stream da agenda foi reutilizada num lançamento, ela continua aqui (é a mais antiga).
+ */
+export function fixtureAgendaLinks(fixture: Pick<ChampionshipFixture, "links" | "games">): ChampionshipLink[] {
+  const used = new Set(fixture.games.map((game) => game.videoUrl.trim()).filter(Boolean));
+  const unused = fixture.links.filter((link) => !used.has(link.url.trim()));
+  if (unused.length > 0) return unused;
+  const oldest = fixture.links[0];
+  return oldest ? [oldest] : [];
+}
 
 export type ChampionshipStageFormat = "groups" | "single_elim" | "double_elim" | "custom";
 export type ChampionshipFixtureSection = "group" | "winners" | "losers" | "grand_final";
@@ -353,12 +391,16 @@ export async function fetchChampionshipBySlug(slug: string, includeDev = false):
   const fixtureIds = (fixtures ?? []).map((fixture) => fixture.id as string);
   const [{ data: links }, { data: games }, flowNodesResult, flowEdgesResult] = await Promise.all([
     fixtureIds.length
-      ? supabase.from("championship_fixture_links").select("id, fixture_id, label, url").in("fixture_id", fixtureIds)
+      ? supabase
+          .from("championship_fixture_links")
+          .select("id, fixture_id, label, url, created_at")
+          .in("fixture_id", fixtureIds)
+          .order("created_at", { ascending: true })
       : Promise.resolve({ data: [] as Array<{ id: string; fixture_id: string; label: string; url: string }> }),
     fixtureIds.length
       ? supabase
           .from("championship_fixture_games")
-          .select("id, fixture_id, winner_side, map_name, god_a, god_b, played_at")
+          .select("id, fixture_id, winner_side, map_name, god_a, god_b, video_url, played_at")
           .in("fixture_id", fixtureIds)
           .order("played_at", { ascending: true })
       : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
@@ -434,8 +476,8 @@ export async function fetchChampionshipBySlug(slug: string, includeDev = false):
       status: fixture.status === "finished" || fixture.status === "cancelled" ? fixture.status : "scheduled",
       playerAId: (fixture.player_a_entry_id as string | null) ?? null,
       playerBId: (fixture.player_b_entry_id as string | null) ?? null,
-      scoreA: fixture.score_a as number,
-      scoreB: fixture.score_b as number,
+      scoreA: seriesScore(games, fixture.id as string, "A", fixture.score_a as number),
+      scoreB: seriesScore(games, fixture.id as string, "B", fixture.score_b as number),
       links: (links ?? [])
         .filter((link) => link.fixture_id === fixture.id)
         .map((link) => ({ id: link.id as string, label: (link.label as string) || "Live", url: link.url as string })),
@@ -443,10 +485,11 @@ export async function fetchChampionshipBySlug(slug: string, includeDev = false):
         .filter((game) => game.fixture_id === fixture.id)
         .map((game) => ({
           id: game.id as string,
-          winnerSide: game.winner_side === "B" ? "B" : "A",
+          winnerSide: game.winner_side === "B" ? ("B" as const) : ("A" as const),
           mapName: (game.map_name as string) || "",
           godA: (game.god_a as string) || "",
           godB: (game.god_b as string) || "",
+          videoUrl: typeof game.video_url === "string" ? game.video_url.trim() : "",
         })),
       stageId: (fixture.stage_id as string | null) ?? null,
       section:

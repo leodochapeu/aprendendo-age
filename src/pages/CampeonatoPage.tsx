@@ -18,11 +18,14 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocaleSwitch } from "@/hooks/useLocaleSwitch";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { Locale } from "@/i18n/types";
+import { championshipDayKey, formatChampionshipDateTime } from "@/lib/championshipTime";
 import { cn } from "@/lib/cn";
 import { localeAuthPath } from "@/lib/localeRoutes";
 import {
   fetchChampionshipBySlug,
   fetchMyChampionshipEntry,
+  fixtureAgendaLinks,
+  gameLaunchLink,
   localizedChampionshipField,
   submitChampionshipEntry,
   type ChampionshipDetail,
@@ -177,10 +180,7 @@ function dayKeyFromDate(date: Date) {
 }
 
 function dayKeyFromIso(iso: string | null | undefined) {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return dayKeyFromDate(date);
+  return championshipDayKey(iso);
 }
 
 function parseDayKey(key: string) {
@@ -198,7 +198,7 @@ function startOfWeek(date: Date) {
 
 function initialDayKey(fixtures: ChampionshipFixture[]) {
   const keys = [...new Set(fixtures.map((fixture) => dayKeyFromIso(fixture.scheduledAt)).filter(Boolean))].sort();
-  const today = dayKeyFromDate(new Date());
+  const today = championshipDayKey(new Date().toISOString());
   if (keys.length === 0) return today;
   return keys.find((key) => key >= today) ?? keys[keys.length - 1];
 }
@@ -623,7 +623,6 @@ export function CampeonatoPage() {
                       camp={camp}
                       revealedAll={spoilers.brackets.all}
                       revealedIds={spoilers.brackets.ids}
-                      onReveal={(fixtureId) => revealFixture("brackets", fixtureId)}
                     />
                   ) : null}
                   {isSummerTournament(camp.slug) ? null : (
@@ -1231,19 +1230,17 @@ function FixtureCard({
 }) {
   const { t, locale } = useTranslation();
   const dateLocale = dateLocaleOf(locale);
-  const when = fixture.scheduledAt ? new Date(fixture.scheduledAt) : null;
   const hasResult = fixtureHasResult(fixture);
   const visible = revealed && hasResult;
-  const whenLabel =
-    !when || Number.isNaN(when.getTime())
-      ? ""
-      : when.toLocaleString(dateLocale, {
-          day: "2-digit",
-          month: "short",
-          ...(layout === "stack" ? {} : { year: "numeric" as const }),
-          hour: "2-digit",
-          minute: "2-digit",
-        });
+  const whenLabel = fixture.scheduledAt
+    ? formatChampionshipDateTime(fixture.scheduledAt, dateLocale, {
+        day: "2-digit",
+        month: "short",
+        ...(layout === "stack" ? {} : { year: "numeric" as const }),
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
   const playerA = camp.players.find((player) => player.id === fixture.playerAId) ?? {
     name: fixture.feederA || playerName(camp, fixture.playerAId),
     logoUrl: "",
@@ -1253,44 +1250,71 @@ function FixtureCard({
     logoUrl: "",
   };
   const games = visible && fixture.games.length > 0 ? fixture.games : [null];
+  const agendaLinks = fixtureAgendaLinks(fixture);
   const compact = layout === "stack";
+  const watchLabel = t("pages.championship.watch");
 
   return (
     <div className={cn("grid min-w-0", compact ? "gap-2" : "gap-3")}>
-      {games.map((game, index) => (
-        <EpicMatchCard
-          key={game?.id ?? fixture.id}
-          locale={locale}
-          campLogoUrl={camp.logoUrl}
-          playerA={{ name: playerA.name, logoUrl: playerA.logoUrl }}
-          playerB={{ name: playerB.name, logoUrl: playerB.logoUrl }}
-          scoreA={visible ? fixture.scoreA : null}
-          scoreB={visible ? fixture.scoreB : null}
-          mapName={game?.mapName ?? ""}
-          godA={game?.godA ?? ""}
-          godB={game?.godB ?? ""}
-          winner={visible ? (game ? game.winnerSide : fixture.scoreA === fixture.scoreB ? null : fixture.scoreA > fixture.scoreB ? "A" : "B") : null}
-          whenLabel={whenLabel}
-          roundLabel={
-            fixture.seriesLength === 1
-              ? `${fixture.roundLabel} · MD1`
-              : fixture.seriesLength === 5
-                ? `${fixture.roundLabel} · MD5`
-                : fixture.seriesLength === 7
-                  ? `${fixture.roundLabel} · MD7`
-                  : fixture.seriesLength === 3
-                    ? `${fixture.roundLabel} · MD3`
-                    : fixture.roundLabel
-          }
-          links={visible ? fixture.links : []}
-          revealed={visible}
-          compact={compact}
-          revealLabel={t("pages.championship.revealThis")}
-          victoryLabel={(name) => t("pages.championship.victory", { name })}
-          watchLabel={t("pages.championship.watch")}
-          onReveal={index === 0 && hasResult && !revealed ? onReveal : undefined}
-        />
-      ))}
+      {agendaLinks.length > 0 ? (
+        <div className={cn("flex flex-wrap justify-end", compact ? "gap-1" : "gap-2")}>
+          {agendaLinks.map((link) => {
+            const name = link.label.trim();
+            const caption = !name || name.toLowerCase() === "live" ? watchLabel : name;
+            return (
+              <a
+                key={link.id}
+                href={link.url}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(
+                  "inline-flex max-w-full min-w-0 items-center rounded-full border border-amber-400/40 bg-black/50 font-medium text-amber-100",
+                  compact ? "gap-1 px-2 py-1 text-[10px]" : "gap-1.5 px-3 py-1 text-xs",
+                )}
+              >
+                <span className="truncate">{caption}</span>
+              </a>
+            );
+          })}
+        </div>
+      ) : null}
+      {games.map((game, index) => {
+        const launch = game ? gameLaunchLink(game, fixture.links) : null;
+        return (
+          <EpicMatchCard
+            key={game?.id ?? fixture.id}
+            locale={locale}
+            campLogoUrl={camp.logoUrl}
+            playerA={{ name: playerA.name, logoUrl: playerA.logoUrl }}
+            playerB={{ name: playerB.name, logoUrl: playerB.logoUrl }}
+            scoreA={visible ? fixture.scoreA : null}
+            scoreB={visible ? fixture.scoreB : null}
+            mapName={game?.mapName ?? ""}
+            godA={game?.godA ?? ""}
+            godB={game?.godB ?? ""}
+            winner={visible ? (game ? game.winnerSide : fixture.scoreA === fixture.scoreB ? null : fixture.scoreA > fixture.scoreB ? "A" : "B") : null}
+            whenLabel={whenLabel}
+            roundLabel={
+              fixture.seriesLength === 1
+                ? `${fixture.roundLabel} · MD1`
+                : fixture.seriesLength === 5
+                  ? `${fixture.roundLabel} · MD5`
+                  : fixture.seriesLength === 7
+                    ? `${fixture.roundLabel} · MD7`
+                    : fixture.seriesLength === 3
+                      ? `${fixture.roundLabel} · MD3`
+                      : fixture.roundLabel
+            }
+            links={visible && launch ? [launch] : []}
+            revealed={visible}
+            compact={compact}
+            revealLabel={t("pages.championship.revealThis")}
+            victoryLabel={(name) => t("pages.championship.victory", { name })}
+            watchLabel={watchLabel}
+            onReveal={index === 0 && hasResult && !revealed ? onReveal : undefined}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -1413,7 +1437,7 @@ function FixtureMonthCalendar({
 }) {
   const { t, locale } = useTranslation();
   const dateLocale = dateLocaleOf(locale);
-  const todayKey = dayKeyFromDate(new Date());
+  const todayKey = championshipDayKey(new Date().toISOString());
   const [cursor, setCursor] = useState(() => {
     const base = parseDayKey(selectedKey) ?? new Date();
     return { year: base.getFullYear(), month: base.getMonth() };
@@ -1562,7 +1586,7 @@ function Calendar({
   }, [camp.fixtures, markedDays]);
   const selectedDate = parseDayKey(selectedKey) ?? new Date();
   const weekStart = startOfWeek(selectedDate);
-  const todayKey = dayKeyFromDate(new Date());
+  const todayKey = championshipDayKey(new Date().toISOString());
   const weekDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(weekStart);
     date.setDate(weekStart.getDate() + index);

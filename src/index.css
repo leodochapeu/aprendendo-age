@@ -43,12 +43,45 @@
   }
 }
 
+html {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
   font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+/* Barras no tom do app: trilha escura e polegar dourado, no lugar do cinza claro do sistema. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #8a7040 #101218;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #101218;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid #101218;
+  border-radius: 999px;
+  background: #8a7040;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #d4b36a;
+}
+
+*::-webkit-scrollbar-corner {
+  background: #101218;
 }
 
 #root {
@@ -59,7 +92,7 @@ body {
 .spreadsheet-scroll {
   scrollbar-gutter: stable both-edges;
   scrollbar-width: auto;
-  scrollbar-color: #a1a1aa #27272a;
+  scrollbar-color: #8a7040 #101218;
 }
 
 .spreadsheet-scroll::-webkit-scrollbar {
@@ -69,23 +102,23 @@ body {
 
 .spreadsheet-scroll::-webkit-scrollbar-track {
   border-radius: 9999px;
-  background: #27272a;
+  background: #101218;
 }
 
 .spreadsheet-scroll::-webkit-scrollbar-thumb {
   min-width: 2.5rem;
   min-height: 2.5rem;
-  border: 3px solid #27272a;
+  border: 3px solid #101218;
   border-radius: 9999px;
-  background: #a1a1aa;
+  background: #8a7040;
 }
 
 .spreadsheet-scroll::-webkit-scrollbar-thumb:hover {
-  background: #d4d4d8;
+  background: #d4b36a;
 }
 
 .spreadsheet-scroll::-webkit-scrollbar-corner {
-  background: #27272a;
+  background: #101218;
 }
 
 /* NotionText / beneficia de tecnologias — cores do legado Notion */

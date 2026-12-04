@@ -67,6 +67,33 @@ function sharePreviewPlugin(): Plugin {
   };
 }
 
+function communityCatalogDevPlugin(): Plugin {
+  return {
+    name: "community-catalog-dev",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = (req.url ?? "").split("?")[0] ?? "";
+        if (pathname === "/api/community/revalidate") {
+          void import(pathToFileURL(path.resolve(__dirname, "api/community/revalidate.js")).href)
+            .then((mod: { handleRevalidate: (req: unknown, res: unknown) => Promise<void> }) => mod.handleRevalidate(req, res))
+            .catch(next);
+          return;
+        }
+        const match = pathname.match(/^\/api\/community\/(players|clans|videos|channels|notifications)\/?$/);
+        if (!match) return next();
+        const catalog = match[1];
+        if (!catalog) return next();
+
+        void import(pathToFileURL(path.resolve(__dirname, "api/community/handle.js")).href)
+          .then((mod: { handleCatalog: (req: unknown, res: unknown, catalog: string) => Promise<void> }) =>
+            mod.handleCatalog(req, res, catalog),
+          )
+          .catch(next);
+      });
+    },
+  };
+}
+
 function emitVersionJsonPlugin(buildId: string): Plugin {
   return {
     name: "emit-version-json",
@@ -91,6 +118,7 @@ export default defineConfig(({ command }) => {
       __APP_BUILD_ID__: JSON.stringify(buildId),
     },
     plugins: [
+      communityCatalogDevPlugin(),
       sharePreviewPlugin(),
       ...(command === "build" ? [emitVersionJsonPlugin(buildId)] : []),
       react(),

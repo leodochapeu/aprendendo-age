@@ -1,6 +1,9 @@
+import { isRecord, readCommunityCatalog, revalidateCommunityCatalog } from "@/lib/communityCatalog";
 import { createSupabaseClient, createSupabasePublicClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { extractYouTubeVideoId } from "@/lib/youtubeEmbed";
+
+const VIDEOS_CATALOG = "/api/community/videos";
 
 export type CommunityVideoTag = {
   id: string;
@@ -155,8 +158,15 @@ export async function fetchCommunityVideoTags(): Promise<CommunityVideoTag[]> {
   return (data ?? []).map((row) => mapTag(row as TagRow));
 }
 
+function mapVideoRows(rows: unknown[]): CommunityVideo[] {
+  return rows.map((row) => mapVideoRow(row as VideoRow));
+}
+
 /** Lista vídeos aprovados, do publicado mais recente no YouTube para o mais antigo. */
 export async function fetchApprovedCommunityVideos(): Promise<CommunityVideo[]> {
+  const rows = await readCommunityCatalog(VIDEOS_CATALOG);
+  if (rows) return mapVideoRows(rows);
+
   if (!isSupabaseConfigured()) return [];
 
   const supabase = createSupabasePublicClient();
@@ -170,11 +180,17 @@ export async function fetchApprovedCommunityVideos(): Promise<CommunityVideo[]> 
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(error.message);
-  return (data ?? []).map((row) => mapVideoRow(row as VideoRow));
+  return mapVideoRows(data ?? []);
 }
 
 /** Detalhe por id (RLS: aprovado, próprio pendente ou admin). */
 export async function fetchCommunityVideoById(id: string): Promise<CommunityVideo | null> {
+  const rows = await readCommunityCatalog(VIDEOS_CATALOG);
+  if (rows) {
+    const row = rows.find((item) => isRecord(item) && item.id === id);
+    if (row) return mapVideoRow(row as VideoRow);
+  }
+
   if (!isSupabaseConfigured()) return null;
 
   const supabase = createSupabasePublicClient();
@@ -378,6 +394,7 @@ export async function approveCommunityVideo(
     .eq("status", "pending");
 
   if (error) return { ok: false, message: error.message };
+  await revalidateCommunityCatalog("videos");
   return { ok: true };
 }
 
